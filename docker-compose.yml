@@ -1,0 +1,45 @@
+# Orchestration for the Event Ledger system.
+#
+# This compose file pulls PREBUILT images from a container registry (it does not build from
+# source), so the two services stay independently built and deployed. Configure the registry and
+# tag via a .env file (see .env.example); defaults target GitHub Container Registry.
+#
+# Publish the images first (see this repo's README, "Publishing images"), then:  docker compose up
+services:
+  account-service:
+    image: ${REGISTRY:-ghcr.io/natvishnu}/account-service:${IMAGE_TAG:-latest}
+    container_name: account-service
+    ports:
+      - "8081:8081"
+    networks:
+      - ledger
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 40s
+
+  event-gateway:
+    image: ${REGISTRY:-ghcr.io/natvishnu}/event-gateway:${IMAGE_TAG:-latest}
+    container_name: event-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      # Reach the Account Service by its compose service name on the shared network.
+      ACCOUNT_SERVICE_URL: http://account-service:8081
+    depends_on:
+      account-service:
+        condition: service_healthy
+    networks:
+      - ledger
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 40s
+
+networks:
+  ledger:
+    driver: bridge

@@ -1,0 +1,6 @@
+# Local environment overrides
+.env
+
+.idea/
+*.iml
+*.log
